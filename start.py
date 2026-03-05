@@ -76,9 +76,56 @@ if __name__ == '__main__':
         print("L'applicazione è già in esecuzione.")
         sys.exit(0)
 
-    # Avvia px in un processo in background
-    px_process = multiprocessing.Process(target=avvia_px, daemon=True)
-    px_process.start()
+    # Gestione del processo px in background
+    px_process = None
+
+    def start_px_process():
+        global px_process
+        px_process = multiprocessing.Process(target=avvia_px, daemon=True)
+        px_process.start()
+
+    def stop_px_process():
+        global px_process
+        if px_process and px_process.is_alive():
+            px_process.terminate()
+            px_process.join()  # Attendi la fine del processo pulita
+
+    def restart_px():
+        stop_px_process()
+        start_px_process()
+
+    def show_status_window(icon, item):
+        import tkinter as tk
+        from tkinter import ttk
+        import threading
+        
+        # Esegue Tkinter in un thread separato per non bloccare la tray icon
+        def _show():
+            root = tk.Tk()
+            root.title("Stato Proxy")
+            root.geometry("250x120")
+            root.resizable(False, False)
+            root.eval('tk::PlaceWindow . center')
+            
+            ttk.Label(root, text="Proxy 127.0.0.1 porta 8888", font=("Helvetica", 11)).pack(pady=20)
+            
+            def btn_restart():
+                restart_px()
+                root.destroy()
+                
+            ttk.Button(root, text="Riavvia Proxy", command=btn_restart).pack(pady=5)
+            
+            # Porta la finestra in primo piano
+            root.lift()
+            root.attributes('-topmost', True)
+            root.after(500, lambda: root.attributes('-topmost', False))
+            
+            root.mainloop()
+            
+        threading.Thread(target=_show, daemon=True).start()
+
+    # Avvia px per la prima volta
+    start_px_process()
 
     # Imposta le variabili d'ambiente proxy
     set_proxy_env("http://localhost:8888")
@@ -86,13 +133,17 @@ if __name__ == '__main__':
     # Azione eseguita al click su "Esci"
     def on_quit(icon, item):
         set_proxy_env(None) # Rimuovi le variabili
-        px_process.terminate()
-        px_process.join()  # Attendi la fine del processo pulita
+        stop_px_process()
         icon.stop()        # Chiudi la tray icon
 
-    # Crea l'icona e il menu
-    menu = pystray.Menu(pystray.MenuItem('Esci', on_quit))
-    icon = pystray.Icon("px-proxy", create_image(), "Px Proxy", menu)
+    # Crea l'icona e il menu. Mettiamo "Stato" come 'default=True' (reagisce al doppio click)
+    menu = pystray.Menu(
+        pystray.MenuItem('Stato (doppio clic)', show_status_window, default=True),
+        pystray.MenuItem('Esci', on_quit)
+    )
+    
+    # Il 3° argomento di Icon è l'hover text
+    icon = pystray.Icon("px-proxy", create_image(), "Proxy 127.0.0.1 porta 8888", menu)
     
     # Avvia il loop dell'app tray
     icon.run()
