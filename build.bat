@@ -1,0 +1,1 @@
+uv run pyinstaller --noconsole --onefile --clean --name px_custom --icon=px.ico --hidden-import win32timezone --hidden-import pystray --hidden-import PIL start.py

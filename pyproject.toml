@@ -33,11 +33,14 @@ classifiers = [
 dependencies = [
     "keyring",
     "netaddr",
+    "pillow>=12.1.1",
     "psutil",
+    "pyinstaller>=6.19.0",
     "pymcurl",
     "pyspnego",
+    "pystray>=0.19.5",
     "python-dotenv",
-    "quickjs"
+    "quickjs",
 ]
 
 [project.urls]
